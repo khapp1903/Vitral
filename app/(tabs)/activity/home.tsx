@@ -2,10 +2,10 @@ import { getActivityHistory, getTodaySummary } from '@/services/activityService'
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
@@ -104,7 +104,7 @@ export default function ActivityHome() {
               color="#B5C8E8"
             />
             <MetricItem
-              label="Number of training sessions"
+              label="Number of trainingsessions"
               value={loading ? '...' : String(summary.activity_count)}
               unit="SESSIONS"
               icon="checkbox-marked-circle-outline"
