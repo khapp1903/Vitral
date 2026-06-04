@@ -3,13 +3,13 @@ import { useRouter } from 'expo-router';
 
 import React from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 // ─── Design Tokens (từ Figma của bạn) ───────────────────────────────────────
 const COLORS = {
@@ -97,12 +97,12 @@ const router = useRouter(); // ← thêm dòng này
         <View style={styles.grid}>
           <QuickCard
             emoji="🏠"
-            title="Home"
+            title="Stress-check"
             subtitle="Daily Overview"
             bgColor={COLORS.cardGreen}
             textColor="#3B6D11"
             subtitleColor="#639922"
-            onPress={() => router.push('/(tabs)/wellness')}
+            onPress={() => router.push('/(tabs)/wellness/stress')}
           />
           <QuickCard
             emoji="📔"
@@ -131,6 +131,15 @@ const router = useRouter(); // ← thêm dòng này
             subtitleColor="#888780"
             onPress={() => router.push('/(tabs)/wellness/profile')}
           />
+          <QuickCard
+  emoji="✨"
+  title="For You"
+  subtitle="Recommendations"
+  bgColor="#E8E0F0"
+  textColor="#6B3FA0"
+  subtitleColor="#9B7EC8"
+  onPress={() => router.push('/(tabs)/wellness/recommend')}
+/>
         </View>
 
         {/* Today's Focus Banner */}
