@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Header
 from typing import Optional, Dict, List
-from backend.models.nutrition import (
+from models.nutrition import (
     FoodLogCreate,
     FoodLogResponse,
     WaterLogCreate,
@@ -9,7 +9,7 @@ from backend.models.nutrition import (
     FoodLogOverviewResponse,
     HydrationHistoryDay
 )
-from backend.services.nutrition_service import (
+from services.nutrition_service import (
     save_food_log,
     save_water_log,
     get_nutrition_dashboard,
@@ -18,7 +18,7 @@ from backend.services.nutrition_service import (
     get_food_details,
     get_hydration_history
 )
-from backend.database.connection import get_supabase_client
+from database.connection import get_supabase_client
 
 router = APIRouter(tags=["Nutrition"])
 

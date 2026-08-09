@@ -2,10 +2,10 @@
 import BottomNav from '@/components/bottom-nav';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { saveJournalEntry } from '../../../utils/journalService';
 
@@ -68,39 +68,37 @@ export default function JournalScreen() {
         backgroundColor={C.bg}
       />
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={
-          Platform.OS === 'ios'
-            ? 'padding'
-            : 'height'
-        }
-      >
-        {/* ── Header ── */}
-        <View style={s.header}>
-          <TouchableOpacity
-            style={s.backBtn}
-            onPress={() =>
-              router.push('/(tabs)/wellness/homescreen')
-            }
-            activeOpacity={0.7}
-          >
-            <Text style={s.backArrow}>←</Text>
-          </TouchableOpacity>
+      {/* ── Header ── */}
+      <View style={s.header}>
+        <TouchableOpacity
+          style={s.backBtn}
+          onPress={() =>
+            router.push('/(tabs)/wellness/homescreen')
+          }
+          activeOpacity={0.7}
+        >
+          <Text style={s.backArrow}>←</Text>
+        </TouchableOpacity>
 
-          <View>
-            <Text style={s.headerTitle}>Back</Text>
+        <View>
+          <Text style={s.headerTitle}>Back</Text>
 
-            <Text style={s.headerDate}>
-              Tuesday, Jan 14
-            </Text>
-          </View>
+          <Text style={s.headerDate}>
+            Tuesday, Jan 14
+          </Text>
         </View>
+      </View>
 
+      <KeyboardAvoidingView
+        style={s.keyboardContainer}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={0}
+      >
         <ScrollView
           contentContainerStyle={s.content}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         >
           {/* ── Mood strip ── */}
           <View style={s.moodStrip}>
@@ -131,6 +129,13 @@ export default function JournalScreen() {
             value={text}
             onChangeText={setText}
             selectionColor={C.sage}
+            autoCapitalize="sentences"
+            autoCorrect
+            spellCheck
+            blurOnSubmit={false}
+            keyboardType="default"
+            returnKeyType="default"
+            importantForAutofill="yes"
           />
 
           {/* ── Tags ── */}
@@ -178,8 +183,9 @@ export default function JournalScreen() {
           </TouchableOpacity>
         </ScrollView>
 
-        <BottomNav />
       </KeyboardAvoidingView>
+
+      <BottomNav />
     </SafeAreaView>
   );
 }
@@ -223,6 +229,10 @@ const s = StyleSheet.create({
     fontSize: 11,
     color: C.muted,
     marginTop: 1,
+  },
+
+  keyboardContainer: {
+    flex: 1,
   },
 
   content: {

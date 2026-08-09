@@ -1,15 +1,15 @@
 from fastapi import APIRouter, HTTPException, Header
-from backend.models.stress_log import (
+from models.stress_log import (
     StressLogCreate,
     StressLogResponse,
     StressStats,
 )
-from backend.services.stress_service import (
+from services.stress_service import (
     save_stress_log,
     get_stress_history,
     get_stress_stats,
 )
-from backend.database.connection import get_supabase_client
+from database.connection import get_supabase_client
 from typing import List, Optional
 
 router = APIRouter(prefix="/stress", tags=["Stress"])

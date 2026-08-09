@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
 from uuid import UUID
 from concurrent.futures import ThreadPoolExecutor
-from backend.models.nutrition import (
+from models.nutrition import (
     FoodLogCreate,
     FoodLogResponse,
     WaterLogCreate,

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, Tuple, List
 import re
 
-from backend.models.sleep import (
+from models.sleep import (
     SleepUpsertCreate,
     SleepArchitecture,
     SleepTodayResponse,

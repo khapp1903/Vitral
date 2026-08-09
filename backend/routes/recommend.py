@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Header
-from backend.models.recommendation import RecommendationResponse
-from backend.services.recommendation_service import get_recommendations
-from backend.database.connection import get_supabase_client
+from models.recommendation import RecommendationResponse
+from services.recommendation_service import get_recommendations
+from database.connection import get_supabase_client
 from typing import Optional
 
 router = APIRouter(prefix="/recommend", tags=["Recommendations"])

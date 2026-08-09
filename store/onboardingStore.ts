@@ -28,7 +28,7 @@ type OnboardingState = {
   reset: () => void;
 };
 
-export const useOnboardingStore = create<OnboardingState>((set) => ({
+export const useOnboardingStore = create<OnboardingState>()((set) => ({
   isProfileExists: false,
   age: null,
   gender: null,

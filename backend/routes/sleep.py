@@ -2,9 +2,9 @@ from fastapi import APIRouter, HTTPException, Header
 import time
 from typing import Optional
 
-from backend.database.connection import get_supabase_client
-from backend.models.sleep import SleepUpsertCreate, SleepTodayResponse, SleepHistoryResponse
-from backend.services.sleep_service import upsert_sleep_today, get_sleep_today, get_sleep_history
+from database.connection import get_supabase_client
+from models.sleep import SleepUpsertCreate, SleepTodayResponse, SleepHistoryResponse
+from services.sleep_service import upsert_sleep_today, get_sleep_today, get_sleep_history
 
 router = APIRouter(tags=["Sleep"])
 

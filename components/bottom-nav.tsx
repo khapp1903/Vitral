@@ -23,6 +23,7 @@ export default function BottomNav() {
   const router = useRouter();
   const pathname = usePathname();
 
+  const isOnboarding = pathname === '/(onboarding)' || pathname.startsWith('/(onboarding)/');
   const isDashboard = pathname === '/dashboard' || pathname.startsWith('/dashboard');
   const isActivity = pathname === '/activity' || pathname.startsWith('/activity/');
   const isNutrition = pathname === '/nutrition' || pathname.startsWith('/nutrition/');
@@ -30,7 +31,7 @@ export default function BottomNav() {
 
   return (
     <View style={styles.bottomNav}>
-      <NavIcon Icon={User} label="Onboarding" />
+      <NavIcon Icon={User} label="Onboarding" active={isOnboarding} onPress={() => router.replace('/(onboarding)/welcome')} />
       <NavIcon Icon={Layout} label="Dashboard" active={isDashboard} onPress={() => router.replace('/(tabs)/dashboard')} />
       <NavIcon Icon={Activity} label="Activity" active={isActivity} onPress={() => router.replace('/(tabs)/activity/home')} />
       <NavIcon Icon={Utensils} label="Nutrition" active={isNutrition} onPress={() => router.replace('/(tabs)/nutrition')} />

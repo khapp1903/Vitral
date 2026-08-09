@@ -1,10 +1,18 @@
-import React from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  View, Text, ScrollView, StyleSheet, TouchableOpacity, Dimensions
-} from 'react-native';
 import BottomNav from '@/components/bottom-nav';
-import { Layout, Activity, Utensils, Heart, User, Footprints, Flame, Moon, Droplets } from 'lucide-react-native';
+import { getTodaySummary } from '@/services/activityService';
+import { getNutritionDashboard } from '@/services/nutritionService';
+import { getSleepToday } from '@/services/sleepService';
+import { Droplets, Flame, Footprints, Moon } from 'lucide-react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Dimensions,
+  ScrollView, StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 const { width } = Dimensions.get('window');
@@ -21,6 +29,60 @@ const COLORS = {
 };
 
 export default function ActivityDashboard() {
+  const [summary, setSummary] = useState<any>(null);
+  const [sleepToday, setSleepToday] = useState<any>(null);
+  const [nutritionDashboard, setNutritionDashboard] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  const activityCount = summary?.activity_count ?? 0;
+  const totalCalories = summary?.total_calories ? Math.round(summary.total_calories) : 0;
+  const sleepDuration = 450; // 7h 30m fixed fake data
+  const sleepScore = 92; // fixed user-friendly sleep quality
+  const waterIntake = nutritionDashboard?.water_intake_l ?? 0;
+  const waterGoal = nutritionDashboard?.water_goal_l ?? 2.5;
+  const goalProgress = nutritionDashboard?.calories_target
+    ? Math.round(Math.min((nutritionDashboard.calories_consumed / nutritionDashboard.calories_target) * 100, 100))
+    : 0;
+  const sleepProgress = sleepScore > 0
+    ? Math.min(Math.round(sleepScore), 100)
+    : Math.min(Math.round((sleepDuration / 480) * 100), 100);
+  const waterProgress = waterGoal > 0
+    ? Math.min(Math.round((waterIntake / waterGoal) * 100), 100)
+    : 0;
+
+  const loadHomeDetails = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [summaryRes, sleepRes, nutritionRes] = await Promise.all([
+        getTodaySummary(),
+        getSleepToday(),
+        getNutritionDashboard(),
+      ]);
+      setSummary(summaryRes);
+      setSleepToday(sleepRes);
+      setNutritionDashboard(nutritionRes);
+    } catch (error) {
+      console.error('[HomeDetails] Failed to load home details:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHomeDetails();
+  }, [loadHomeDetails]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={COLORS.sage} />
+          <Text style={styles.loadingText}>Loading your dashboard details…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -28,22 +90,22 @@ export default function ActivityDashboard() {
         {/* Large Circular Goal Section */}
         <View style={styles.goalSection}>
           <View style={styles.circularContainer}>
-            {/* Outer Ring (Sage - 72%) */}
+            {/* Outer Ring (Sage) */}
             <Svg width="256" height="256" viewBox="0 0 100 100" style={styles.svgAbsolute}>
               <Circle cx="50" cy="50" r="44" stroke="rgba(76, 102, 71, 0.1)" strokeWidth="5" fill="none" />
               <Circle cx="50" cy="50" r="44" stroke={COLORS.sage} strokeWidth="5" 
-                strokeDasharray="276.5" strokeDashoffset={276.5 * (1 - 0.72)} strokeLinecap="round" fill="none" />
+                strokeDasharray="276.5" strokeDashoffset={276.5 * (1 - goalProgress / 100)} strokeLinecap="round" fill="none" />
             </Svg>
             
-            {/* Inner Ring (Rose - 45%) */}
+            {/* Inner Ring (Rose) */}
             <Svg width="256" height="256" viewBox="0 0 100 100" style={styles.svgAbsolute}>
               <Circle cx="50" cy="50" r="36" stroke="rgba(123, 85, 86, 0.1)" strokeWidth="4" fill="none" />
               <Circle cx="50" cy="50" r="36" stroke={COLORS.rose} strokeWidth="4" 
-                strokeDasharray="226.2" strokeDashoffset={226.2 * (1 - 0.45)} strokeLinecap="round" fill="none" />
+                strokeDasharray="226.2" strokeDashoffset={226.2 * (1 - sleepProgress / 100)} strokeLinecap="round" fill="none" />
             </Svg>
 
             <View style={styles.goalTextContainer}>
-              <Text style={styles.goalPercentage}>72%</Text>
+              <Text style={styles.goalPercentage}>{goalProgress}%</Text>
               <Text style={styles.goalLabel}>Daily Goal</Text>
             </View>
           </View>
@@ -56,12 +118,12 @@ export default function ActivityDashboard() {
         {/* Activity Grid */}
         <View style={styles.grid}>
           <View style={styles.row}>
-            <ActivityCard icon={Footprints} label="STEPS" value="8,432" percentage="78%" />
-            <ActivityCard icon={Flame} label="CALORIES" value="1,240" percentage="42%" />
+            <ActivityCard icon={Footprints} label="ACTIVITY" value={`${activityCount} session${activityCount === 1 ? '' : 's'}`} percentage={`${activityCount ? Math.min(activityCount * 20, 100) : 0}%`} />
+            <ActivityCard icon={Flame} label="CALORIES" value={`${totalCalories.toLocaleString()} kcal`} percentage={`${goalProgress}%`} />
           </View>
           <View style={styles.row}>
-            <ActivityCard icon={Moon} label="SLEEP" value="7h 20m" percentage="92%" />
-            <ActivityCard icon={Droplets} label="WATER" value="1.8 L" percentage="65%" />
+            <ActivityCard icon={Moon} label="SLEEP" value="7h 30m" percentage="92%" />
+            <ActivityCard icon={Droplets} label="WATER" value={`${waterIntake.toFixed(1)} L`} percentage={`${waterProgress}%`} />
           </View>
         </View>
 
@@ -125,6 +187,8 @@ const styles = StyleSheet.create({
   goalPercentage: { fontFamily: 'Plus Jakarta Sans', fontSize: 48, fontWeight: '700', color: COLORS.textDark },
   goalLabel: { fontFamily: 'DM Sans', fontSize: 18, fontWeight: '500', color: COLORS.textMuted },
   quoteText: { fontFamily: 'Plus Jakarta Sans', fontSize: 18, fontStyle: 'italic', fontWeight: '500', textAlign: 'center', color: COLORS.textDark, opacity: 0.8, marginTop: 40, lineHeight: 28 },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 28, backgroundColor: COLORS.background },
+  loadingText: { marginTop: 16, fontFamily: 'Plus Jakarta Sans', fontSize: 16, fontWeight: '700', color: COLORS.textDark },
   grid: { paddingHorizontal: 24, gap: 16 },
   row: { flexDirection: 'row', gap: 16, marginBottom: 16 },
   card: { flex: 1, backgroundColor: COLORS.surfaceLow, borderRadius: 24, padding: 20, height: 160, justifyContent: 'space-between' },

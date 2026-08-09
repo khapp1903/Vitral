@@ -1,5 +1,8 @@
 import BottomNav from "@/components/bottom-nav";
+import { getTodaySummary } from "@/services/activityService";
 import { healthProfileService } from "@/services/healthProfileService";
+import { getNutritionDashboard } from "@/services/nutritionService";
+import { getSleepToday } from "@/services/sleepService";
 import { tdeeService } from "@/services/tdeeService";
 import type { HealthProfile } from "@/types/healthProfile";
 import { GOAL_LABELS } from "@/types/healthProfile";
@@ -50,6 +53,26 @@ export default function DashboardNative() {
   const [profile, setProfile] = useState<HealthProfile | null>(null);
   const [userName, setUserName] = useState("there");
   const [targetLoading, setTargetLoading] = useState(true);
+  const [todaySummary, setTodaySummary] = useState<any>(null);
+  const [sleepToday, setSleepToday] = useState<any>(null);
+  const [nutritionDashboard, setNutritionDashboard] = useState<any>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+
+  const todayCalories = todaySummary?.total_calories ?? 0;
+  const todayDuration = todaySummary?.total_duration ?? 0;
+  const todayActivities = todaySummary?.activity_count ?? 0;
+  const sleepStatus = "Rested";
+  const sleepDuration = 450; // Fixed fake sleep data: 7h 30m
+  const waterGoal = nutritionDashboard?.water_goal_l ?? 2.5;
+  const waterIntake = nutritionDashboard?.water_intake_l ?? 0;
+  const waterPct = waterGoal > 0 ? Math.min(Math.round((waterIntake / waterGoal) * 100), 100) : 0;
+  const dashboardProgress = nutritionTarget?.tdee
+    ? Math.round(Math.min((todayCalories / nutritionTarget.tdee) * 100, 100))
+    : 0;
+  const mainSubtitle = todayActivities > 0
+    ? `Burned ${todayCalories} kcal in ${todayDuration} min`
+    : "No activity logged yet today.";
+  const mainTitle = todayActivities > 0 ? `${todayActivities} activity${todayActivities > 1 ? "ies" : ""}` : "No activities";
 
   const loadNutritionTarget = useCallback(async () => {
     try {
@@ -75,9 +98,42 @@ export default function DashboardNative() {
     }
   }, []);
 
+  const loadDashboardData = useCallback(async () => {
+    setDashboardLoading(true);
+    try {
+      const [summary, sleep, nutrition] = await Promise.all([
+        getTodaySummary(),
+        getSleepToday(),
+        getNutritionDashboard(),
+      ]);
+      setTodaySummary(summary);
+      setSleepToday(sleep);
+      setNutritionDashboard(nutrition);
+    } catch (e) {
+      console.error("[Dashboard] Failed to load dashboard data:", e);
+    } finally {
+      setDashboardLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadNutritionTarget();
-  }, [loadNutritionTarget]);
+    loadDashboardData();
+  }, [loadNutritionTarget, loadDashboardData]);
+
+  const isDashboardLoading = targetLoading || dashboardLoading;
+
+  if (isDashboardLoading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Loading your dashboard...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -104,12 +160,10 @@ export default function DashboardNative() {
               <View style={styles.homeIconBox}>
                 <Home size={22} color={COLORS.primary} />
               </View>
-              <Text style={styles.percentageText}>66%</Text>
+              <Text style={styles.percentageText}>{dashboardProgress}%</Text>
             </View>
-            <Text style={styles.mainCardTitle}>Home Dashboard</Text>
-            <Text style={styles.mainCardSubtitle}>
-              You've completed 4 of 6 daily intentions.
-            </Text>
+            <Text style={styles.mainCardTitle}>{mainTitle}</Text>
+            <Text style={styles.mainCardSubtitle}>{mainSubtitle}</Text>
           </TouchableOpacity>
         </View>
 
@@ -153,8 +207,8 @@ export default function DashboardNative() {
               <Moon size={20} color={COLORS.textDark} />
             </View>
             <Text style={styles.smallCardTitle}>Sleep Tracker</Text>
-            <Text style={styles.sleepStatus}>Excellent Sleep</Text>
-            <Text style={styles.sleepValue}>7h 42m</Text>
+            <Text style={styles.sleepStatus}>{sleepStatus}</Text>
+            <Text style={styles.sleepValue}>7h 30m</Text>
           </TouchableOpacity>
         </View>
 
@@ -169,15 +223,15 @@ export default function DashboardNative() {
           </View>
           <View style={styles.waterTextContent}>
             <Text style={styles.waterTitle}>Water Intake</Text>
-            <Text style={styles.waterSubtitle}>65% Hydrated</Text>
+            <Text style={styles.waterSubtitle}>{waterPct}% Hydrated</Text>
           </View>
           <View style={styles.waterProgressBar}>
-            {[true, true, true, true, false].map((filled, i) => (
+            {Array.from({ length: 5 }).map((_, i) => (
               <View
                 key={i}
                 style={[
                   styles.progressSegment,
-                  { backgroundColor: filled ? COLORS.primary : "#D9D3D0" },
+                  { backgroundColor: i < Math.round((waterPct / 100) * 5) ? COLORS.primary : "#D9D3D0" },
                 ]}
               />
             ))}
@@ -558,6 +612,20 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     opacity: 0.8,
     lineHeight: 22,
+  },
+
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+    backgroundColor: COLORS.background,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    fontWeight: "700",
+    color: COLORS.textDark,
   },
 
   gridRow: { flexDirection: "row", paddingHorizontal: 28, marginTop: 16 },

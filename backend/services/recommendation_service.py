@@ -2,7 +2,7 @@ import httpx
 import os
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
-from backend.models.recommendation import RecommendationItem, RecommendationResponse
+from models.recommendation import RecommendationItem, RecommendationResponse
 
 SUPABASE_URL = (
     os.environ.get("SUPABASE_URL") or

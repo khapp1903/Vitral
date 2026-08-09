@@ -13,10 +13,10 @@ load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env.local'))
 # 3. IMPORT CÁC ROUTER CHUẨN ĐƯỜNG DẪN PACKAGE
 from routes.onboarding import router as onboarding_router
 from routers import activities, summary
-from routes.stress import router as stress_router  # Đã bỏ 'backend.' ở đầu vì dùng sys.path ở trên
+from routes.stress import router as stress_router
 from routes.nutrition import router as nutrition_router
 from routes.sleep import router as sleep_router
-from backend.routes.recommend import router as recommend_router
+from routes.recommend import router as recommend_router
 from routes.weight_history import router as weight_history_router
 
 app = FastAPI()

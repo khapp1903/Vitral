@@ -1,6 +1,6 @@
 import httpx
 import os
-from backend.models.stress_log import StressLogCreate, StressStats, StressTrend
+from models.stress_log import StressLogCreate, StressStats, StressTrend
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 

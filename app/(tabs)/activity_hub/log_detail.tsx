@@ -1,12 +1,15 @@
 import BottomNav from '@/components/bottom-nav';
 import { getExercises, logActivity } from '@/services/activityService';
+import { analyzeFaceEmotion } from '@/utils/gemini';
+import { saveJournalEntry } from '@/utils/journalService';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View
+  Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function LogDetail() {
   const router = useRouter();
@@ -19,6 +22,12 @@ export default function LogDetail() {
   const [calories, setCalories] = useState(0)
   const [exercises, setExercises] = useState<any[]>([])
   const [loadingExercises, setLoadingExercises] = useState(false)
+  const [showReflection, setShowReflection] = useState(false)
+  const [reflectionLoading, setReflectionLoading] = useState(false)
+  const [reflectionImage, setReflectionImage] = useState<string | null>(null)
+  const [reflectionResult, setReflectionResult] = useState<any>(null)
+  const [reflectionNote, setReflectionNote] = useState('')
+  const [savingReflection, setSavingReflection] = useState(false)
 
   // Load bài tập khi intensity thay đổi
   useEffect(() => {
@@ -64,6 +73,24 @@ export default function LogDetail() {
     loadExercises(inten)  // ← Load bài tập mới khi đổi intensity
   }
 
+  const emotionToMoodIndex = (emotion: string) => {
+    switch (emotion) {
+      case 'happy':
+      case 'calm':
+        return 1;
+      case 'neutral':
+        return 2;
+      case 'sad':
+      case 'tired':
+        return 3;
+      case 'stressed':
+      case 'angry':
+        return 4;
+      default:
+        return 2;
+    }
+  };
+
   const handleSave = async () => {
     setLoading(true)
     try {
@@ -73,9 +100,9 @@ export default function LogDetail() {
         intensity,
         notes: ''
       })
-      Alert.alert('✅ Success!', `Activity saved: ${activityType} for ${duration} minutes!`, [
-        { text: 'OK', onPress: () => router.replace('/activity_hub') }
-      ])
+      setShowReflection(true)
+      setReflectionNote(`After ${activityType} workout, I completed ${duration} minutes at ${intensity} intensity.`)
+      Alert.alert('✅ Success!', 'Your activity is saved. You can add a quick mood reflection now.')
     } catch (error) {
       Alert.alert('❌ Error', 'Unable to save activity. Try again.!')
     } finally {
@@ -83,7 +110,59 @@ export default function LogDetail() {
     }
   }
 
-  const intensityColor = {
+  const takeReflectionPhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permission needed', 'Camera access is required to analyze your mood.');
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        quality: 0.8,
+        base64: true,
+        aspect: [4, 5],
+      });
+
+      if (result.canceled || !result.assets?.[0]?.base64) return;
+
+      setReflectionLoading(true);
+      setReflectionImage(result.assets[0].uri ?? null);
+
+      const analysis = await analyzeFaceEmotion(result.assets[0].base64);
+      setReflectionResult(analysis);
+    } catch (error: any) {
+      Alert.alert('⚠️ Analysis failed', error?.message || 'Could not analyze your mood right now.');
+    } finally {
+      setReflectionLoading(false);
+    }
+  };
+
+  const saveReflectionToJournal = async () => {
+    if (!reflectionNote.trim()) {
+      Alert.alert('Please add a note', 'Write a short reflection before saving it to your journal.');
+      return;
+    }
+
+    try {
+      setSavingReflection(true);
+      const moodIndex = emotionToMoodIndex(reflectionResult?.emotion || 'neutral');
+      await saveJournalEntry(moodIndex, reflectionNote.trim(), ['Workout', 'Reflection']);
+      Alert.alert('📝 Saved', 'Your reflection has been added to your journal.');
+      setShowReflection(false);
+      setReflectionNote('');
+      setReflectionResult(null);
+      setReflectionImage(null);
+      router.replace('/activity_hub');
+    } catch (error: any) {
+      Alert.alert('❌ Save failed', error?.message || 'Unable to save your reflection.');
+    } finally {
+      setSavingReflection(false);
+    }
+  };
+
+  const intensityColor: Record<string, string> = {
     low: '#A8C5A0',
     medium: '#F0C040',
     high: '#D4A5A5',
@@ -237,6 +316,56 @@ export default function LogDetail() {
           {!loading && <Feather name="check-circle" size={20} color="#FDF9F3" style={{ marginLeft: 8 }} />}
         </TouchableOpacity>
 
+        {showReflection && (
+          <View style={styles.reflectionCard}>
+            <Text style={styles.reflectionTitle}>Quick mood check</Text>
+            <Text style={styles.reflectionText}>Take a quick photo after your session and we’ll turn it into a journal reflection.</Text>
+
+            <TouchableOpacity
+              style={styles.photoButton}
+              onPress={takeReflectionPhoto}
+              disabled={reflectionLoading}
+            >
+              {reflectionLoading ? (
+                <Text style={styles.photoButtonText}>Analyzing...</Text>
+              ) : (
+                <Text style={styles.photoButtonText}>📸 Take a quick photo</Text>
+              )}
+            </TouchableOpacity>
+
+            {reflectionImage ? (
+              <Image source={{ uri: reflectionImage }} style={styles.previewImage} />
+            ) : null}
+
+            {reflectionResult ? (
+              <View style={styles.resultBox}>
+                <Text style={styles.resultLabel}>Detected mood</Text>
+                <Text style={styles.resultEmotion}>{reflectionResult.emotion}</Text>
+                <Text style={styles.resultSummary}>{reflectionResult.summary}</Text>
+                <Text style={styles.resultSuggestion}>{reflectionResult.suggestion}</Text>
+              </View>
+            ) : null}
+
+            <TextInput
+              style={styles.noteInput}
+              placeholder="Write a short note about how you feel after this workout..."
+              placeholderTextColor="#9a9080"
+              multiline
+              value={reflectionNote}
+              onChangeText={setReflectionNote}
+              textAlignVertical="top"
+            />
+
+            <TouchableOpacity
+              style={[styles.saveReflectionButton, savingReflection && styles.saveButtonDisabled]}
+              onPress={saveReflectionToJournal}
+              disabled={savingReflection}
+            >
+              <Text style={styles.saveButtonText}>Save to journal</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={{ height: 140 }} />
       </ScrollView>
       <BottomNav />
@@ -321,4 +450,31 @@ const styles = StyleSheet.create({
   },
   saveButtonDisabled: { backgroundColor: '#9a9080' },
   saveButtonText: { color: '#FDF9F3', fontSize: 18, fontWeight: '700' },
+  reflectionCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, marginTop: 16,
+    borderWidth: 1, borderColor: '#F5EFE6', gap: 12,
+  },
+  reflectionTitle: { fontSize: 17, fontWeight: '700', color: '#39382F' },
+  reflectionText: { fontSize: 13, color: '#9a9080', lineHeight: 20 },
+  photoButton: {
+    backgroundColor: '#F2EBEB', paddingVertical: 12, borderRadius: 12, alignItems: 'center',
+  },
+  photoButtonText: { color: '#39382F', fontSize: 14, fontWeight: '700' },
+  previewImage: {
+    width: '100%', height: 180, borderRadius: 16, backgroundColor: '#F2EBEB',
+  },
+  resultBox: {
+    backgroundColor: '#F8F3EA', borderRadius: 14, padding: 12, gap: 4,
+  },
+  resultLabel: { fontSize: 11, fontWeight: '700', color: '#9a9080', letterSpacing: 0.5 },
+  resultEmotion: { fontSize: 16, fontWeight: '700', color: '#39382F', textTransform: 'capitalize' },
+  resultSummary: { fontSize: 13, color: '#526148' },
+  resultSuggestion: { fontSize: 12, color: '#8C6464' },
+  noteInput: {
+    backgroundColor: '#FDF9F3', borderRadius: 12, borderWidth: 1, borderColor: '#EFE8E0',
+    padding: 12, minHeight: 90, fontSize: 14, color: '#39382F',
+  },
+  saveReflectionButton: {
+    backgroundColor: '#C97E7E', borderRadius: 12, paddingVertical: 14, alignItems: 'center',
+  },
 });

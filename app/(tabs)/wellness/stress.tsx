@@ -25,8 +25,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { supabase } from '../../../utils/supabase';
 import { API_BASE_URL } from '../../../constants/api';
+import { supabase } from '../../../utils/supabase';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 const API_BASE = API_BASE_URL;
@@ -346,6 +346,7 @@ export default function StressScreen() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={s.tabContent}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
     >
       <Text style={s.sectionTitle}>How stressed are you?</Text>
       <LevelPicker />
@@ -361,6 +362,12 @@ export default function StressScreen() {
         onChangeText={setNote}
         textAlignVertical="top"
         selectionColor={C.sage}
+        autoCapitalize="sentences"
+        autoCorrect
+        spellCheck
+        blurOnSubmit={false}
+        returnKeyType="default"
+        keyboardType="default"
       />
 
       {/* Triggers */}
@@ -594,7 +601,8 @@ const s = StyleSheet.create({
     backgroundColor: C.white, borderRadius: 14,
     borderWidth: 1.5, borderColor: C.surface,
     padding: 14, fontSize: 14, color: C.dark,
-    minHeight: 90, lineHeight: 21, marginBottom: 20,
+    minHeight: 110, lineHeight: 21, marginBottom: 20,
+    textAlignVertical: 'top',
   },
 
   // Triggers

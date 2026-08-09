@@ -1,22 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Switch,
-  Platform,
-  ImageBackground,
   ActivityIndicator,
   Alert,
+  ImageBackground,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useOnboardingStore } from '../../store/onboardingStore';
 import { onboardingApi } from '../../services/onboardingApi';
+import { useOnboardingStore } from '../../store/onboardingStore';
 import { supabase } from '../../utils/supabase';
 
 // ─── COLORS ──────────────────────────────────────────────────────
@@ -71,16 +71,23 @@ export default function StayNotifiedScreen({ navigation }: any) {
   }, []);
 
   const handleFinishSetup = async () => {
-    try {
-      setLoading(true);
-      
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
+    setLoading(true);
 
-      if (userError || !user) {
-        throw new Error("Could not authenticate user. Please log in again.");
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('Authentication timed out.')), 10000);
+      });
+
+      const { data: { session }, error: sessionError } = await Promise.race([
+        supabase.auth.getSession(),
+        timeoutPromise,
+      ]);
+
+      const user = session?.user;
+      if (sessionError || !user) {
+        throw new Error('Could not authenticate user. Please log in again.');
       }
 
-      // Prepare payload
       const payload = {
         user_id: user.id,
         goal: store.goal || 'improve_fitness',
@@ -100,10 +107,25 @@ export default function StayNotifiedScreen({ navigation }: any) {
         store.setIsProfileExists(true);
       }
 
-      router.push('/(onboarding)/onboarding-complete');
+      console.log('[Onboarding] Profile saved, navigating to complete screen');
+      try {
+        await router.replace('/onboarding-complete');
+        console.log('[Onboarding] Navigation succeeded to /onboarding-complete');
+      } catch (navigationError) {
+        console.warn('[Onboarding] Navigation failed (absolute path):', navigationError);
+        try {
+          await router.replace('/(onboarding)/onboarding-complete');
+          console.log('[Onboarding] Navigation succeeded to /(onboarding)/onboarding-complete');
+        } catch (absoluteError) {
+          console.warn('[Onboarding] Navigation failed (group path):', absoluteError);
+          Alert.alert('Navigation failed', 'Unable to open the onboarding complete page.');
+        }
+      }
     } catch (error) {
       const err = error as any;
-      Alert.alert("Error", err.message || "Something went wrong saving your profile.");
+      const alertMessage = err?.message || 'Something went wrong saving your profile.';
+      console.warn('[Onboarding] Finish setup error:', err);
+      Alert.alert('Setup failed', alertMessage);
     } finally {
       setLoading(false);
     }

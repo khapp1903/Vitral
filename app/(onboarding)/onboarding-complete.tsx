@@ -1,19 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
+  ActivityIndicator,
   ImageBackground,
   Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { SafeAreaView } from "react-native-safe-area-context";
+import { healthProfileService } from '../../services/healthProfileService';
+import { useOnboardingStore } from '../../store/onboardingStore';
+import { HealthGoal } from '../../types/healthProfile';
 import { supabase } from '../../utils/supabase';
-import { onboardingApi } from '../../services/onboardingApi';
+import { calculateAllMetrics } from '../../utils/tdeeCalculator';
 // ─── COLORS ──────────────────────────────────────────────────────
 const C = {
   bg: '#FAF7F4',
@@ -36,14 +40,29 @@ export default function AllSetScreen({ navigation }: any) {
   const router = useRouter();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const store = useOnboardingStore();
 
   useEffect(() => {
     async function loadProfile() {
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const data = await onboardingApi.getProfile(user.id);
+        if (!user?.id) {
+          throw new Error('Không tìm thấy user đang đăng nhập.');
+        }
+
+        const data = await healthProfileService.getUserHealthProfile(user.id);
+        if (data) {
           setProfile(data);
+          store.setAll({
+            goal: data.goal,
+            height: data.height_cm,
+            weight: data.weight_kg,
+            age: data.age,
+            gender: data.gender,
+            activityLevel: data.activity_level,
+            notificationEnabled: data.notification_enabled,
+            reminderTime: data.reminder_time,
+          });
         }
       } catch (err) {
         console.error('Error fetching profile:', err);
@@ -54,17 +73,54 @@ export default function AllSetScreen({ navigation }: any) {
     loadProfile();
   }, []);
 
-  const calorieGoal = profile?.calorie_goal ? Math.round(profile.calorie_goal) : '...';
-  const tdee = profile?.tdee ? Math.round(profile.tdee) : '...';
-  const weight = profile?.weight_kg || '...';
-  const height = profile?.height_cm || '...';
-  const age = profile?.age || '...';
+  const fallbackMetrics =
+    store.weight && store.height && store.age && store.gender && store.activityLevel && store.goal
+      ? calculateAllMetrics(
+          store.weight,
+          store.height,
+          store.age,
+          store.gender,
+          store.activityLevel,
+          store.goal as HealthGoal
+        )
+      : null;
+
+  const calorieGoal =
+    profile?.calorie_goal != null
+      ? Math.round(profile.calorie_goal)
+      : fallbackMetrics
+      ? Math.round(fallbackMetrics.calorieGoal)
+      : '...';
+  const tdee =
+    profile?.tdee != null
+      ? Math.round(profile.tdee)
+      : fallbackMetrics
+      ? Math.round(fallbackMetrics.tdee)
+      : '...';
+  const weight = profile?.weight_kg ?? store.weight ?? '...';
+  const height = profile?.height_cm ?? store.height ?? '...';
+  const age = profile?.age ?? store.age ?? '...';
 
   const formatGoal = (g: string) => {
     if (!g) return '...';
     return g.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   };
-  const goalText = profile?.goal ? formatGoal(profile.goal) : '...';
+  const goalText = profile?.goal
+    ? formatGoal(profile.goal)
+    : store.goal
+    ? formatGoal(store.goal)
+    : '...';
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={C.primary} />
+          <Text style={styles.loadingText}>Loading your profile...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -252,6 +308,18 @@ const styles = StyleSheet.create({
 
   scroll: {
     paddingBottom: 12,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: C.bg,
+    padding: 24,
+  },
+  loadingText: {
+    marginTop: 14,
+    fontSize: 15,
+    color: C.subtext,
   },
 
   // ── HERO ──────────────────────────────────────────────────────

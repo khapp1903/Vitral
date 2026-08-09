@@ -47,11 +47,50 @@ Return the result strictly as a valid JSON object matching this structure EXACTL
   try {
     const result = await model.generateContent([prompt, imagePart]);
     const responseText = result.response.text();
-    // Clean up potential markdown formatting if Gemini still includes it
     const jsonString = responseText.replace(/```json\n?|\n?```/g, '').trim();
     return JSON.parse(jsonString);
   } catch (error) {
     console.error("Gemini API Analysis Error:", error);
+    throw error;
+  }
+}
+
+export async function analyzeFaceEmotion(base64Image: string) {
+  if (!apiKey) throw new Error("Missing Gemini API Key");
+
+  const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+  const prompt = `
+Analyze this face image and infer the person's post-workout emotional state.
+Return ONLY a valid JSON object in this exact shape:
+{
+  "emotion": "happy|calm|neutral|sad|stressed|tired|angry",
+  "confidence": 0.0,
+  "summary": "One short sentence describing the emotional state",
+  "suggestion": "One short supportive suggestion"
+}
+
+Rules:
+- Focus on the person's visible facial expression after exercise.
+- Use only one of the allowed emotion values.
+- Keep summary and suggestion short and positive.
+- Do not include markdown.
+`;
+
+  const imagePart = {
+    inlineData: {
+      data: base64Image,
+      mimeType: "image/jpeg"
+    }
+  };
+
+  try {
+    const result = await model.generateContent([prompt, imagePart]);
+    const responseText = result.response.text();
+    const jsonString = responseText.replace(/```json\n?|\n?```/g, '').trim();
+    return JSON.parse(jsonString);
+  } catch (error) {
+    console.error("Gemini Face Emotion Analysis Error:", error);
     throw error;
   }
 }

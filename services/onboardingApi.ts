@@ -12,21 +12,44 @@ export interface HealthProfilePayload {
   reminder_time: string | null;
 }
 
+const requestJson = async (url: string, options: RequestInit = {}, timeoutMs = 10000) => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    console.log('[API] Response Status:', response.status);
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      console.error('[API] Error Data:', errorData);
+      const error = new Error(errorData.detail || errorData.message || `Request failed with status ${response.status}`);
+      (error as any).status = response.status;
+      throw error;
+    }
+
+    return response.json();
+  } catch (error: any) {
+    if (error?.name === 'AbortError') {
+      throw new Error('The request timed out. Please try again.');
+    }
+    console.error('[API] Request Error:', error);
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
 export const onboardingApi = {
   async getProfile(userId: string) {
     const url = `${API_BASE_URL}/onboarding/profile/${userId}`;
     console.log('[API] GET Profile:', url);
     try {
-      const response = await fetch(url);
-      console.log('[API] GET Profile Response Status:', response.status);
-      if (!response.ok) {
-        if (response.status === 404) {
-          return null; // Profile doesn't exist
-        }
-        throw new Error('Failed to fetch health profile');
+      return await requestJson(url, { method: 'GET' });
+    } catch (error: any) {
+      if (error?.status === 404) {
+        return null;
       }
-      return response.json();
-    } catch (error) {
       console.error('[API] GET Profile Error:', error);
       throw error;
     }
@@ -35,52 +58,24 @@ export const onboardingApi = {
   async createProfile(data: HealthProfilePayload) {
     const url = `${API_BASE_URL}/onboarding/profile`;
     console.log('[API] POST Profile:', url, 'Data:', data);
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-      
-      console.log('[API] POST Profile Response Status:', response.status);
-      
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('[API] POST Profile Error Data:', errorData);
-        throw new Error(errorData.detail || 'Failed to create health profile');
-      }
-      return response.json();
-    } catch (error) {
-      console.error('[API] POST Profile Fetch Error:', error);
-      throw error;
-    }
+    return requestJson(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
   },
 
   async updateProfile(userId: string, data: Partial<HealthProfilePayload>) {
     const url = `${API_BASE_URL}/onboarding/profile/${userId}`;
     console.log('[API] PUT Profile:', url, 'Data:', data);
-    try {
-      const response = await fetch(url, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-
-      console.log('[API] PUT Profile Response Status:', response.status);
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('[API] PUT Profile Error Data:', errorData);
-        throw new Error(errorData.detail || 'Failed to update health profile');
-      }
-      return response.json();
-    } catch (error) {
-      console.error('[API] PUT Profile Fetch Error:', error);
-      throw error;
-    }
+    return requestJson(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
   }
 };

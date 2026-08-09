@@ -1,12 +1,13 @@
 import BottomNav from '@/components/bottom-nav';
+import { RingProgress } from '@/components/nutrition';
 import { getActivityHistory, getTodaySummary } from '@/services/activityService';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
@@ -84,6 +85,8 @@ export default function FullActivityHub() {
     return '😴 No activity today';
   };
 
+  const scoreProgress = Math.min(Math.max(vitalityScore, 0), 100) / 100;
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -99,26 +102,28 @@ export default function FullActivityHub() {
           <View style={styles.scoreCard}>
             {/* Vòng tròn score */}
             <View style={styles.scoreCircleWrap}>
-              <View style={[styles.scoreCircleOuter, {
-                borderTopColor: getScoreColor(vitalityScore),
-                borderRightColor: vitalityScore > 50 ? getScoreColor(vitalityScore) : '#EBE7DE',
-              }]}>
+              <RingProgress
+                size={110}
+                stroke={10}
+                pct={loading ? 0 : scoreProgress * 100}
+                color={getScoreColor(vitalityScore)}
+                trackColor="#EBE7DE"
+              >
                 <View style={styles.scoreCircleInner}>
                   {loading ? (
                     <Text style={styles.scoreLoading}>...</Text>
                   ) : (
                     <>
                       <Text style={styles.scoreLabel}>VITALITY</Text>
-                      <Text style={[styles.scoreValue, { color: getScoreColor(vitalityScore) }]}>
+                      <Text style={[styles.scoreValue, { color: getScoreColor(vitalityScore) }]}> 
                         {vitalityScore}
                       </Text>
                       <Text style={styles.scoreMax}>/100</Text>
                     </>
                   )}
                 </View>
-              </View>
+              </RingProgress>
             </View>
-
             {/* Score info */}
             <View style={styles.scoreInfo}>
               <Text style={styles.scoreTrend}>{loading ? '' : getScoreLabel(vitalityScore)}</Text>
@@ -299,10 +304,9 @@ const styles = StyleSheet.create({
   scoreCircleOuter: {
     width: 110, height: 110, borderRadius: 55, borderWidth: 10,
     borderColor: '#EBE7DE', justifyContent: 'center', alignItems: 'center',
-    transform: [{ rotate: '45deg' }],
   },
   scoreCircleInner: {
-    alignItems: 'center', transform: [{ rotate: '-45deg' }],
+    alignItems: 'center', justifyContent: 'center',
   },
   scoreLoading: { fontSize: 20, color: COLORS.textMuted },
   scoreLabel: { fontSize: 8, letterSpacing: 1, color: COLORS.textMuted, fontWeight: '700' },
